@@ -1,0 +1,20 @@
+name: atom_sats
+version: "1.0.0"
+config-version: 2
+profile: atom_sats
+
+models:
+  atom_sats:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  atom_sats:
+    ref_ks2_scaled_score_conversion:
+      +column_types: {test_year: int64, sats_test: string, raw_score: int64, scaled_score: int64}
+    subject_sats_mapping:
+      +column_types: {subject_id: string, subject_name: string, sats_test: string, is_scored: bool}

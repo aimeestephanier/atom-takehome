@@ -1,0 +1,81 @@
+version: 2
+
+models:
+  - name: pupil_subject_sats_score
+    description: >
+      Current KS2 SATs score for every active (non-deleted) pupil and every
+      scored subject. One row per (pupil_id, subject_id), including pairs with
+      no data. Synced to the production application database, so the schema
+      is an enforced contract.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [pupil_id, subject_id]
+        warn_unenforced: false
+    data_tests:
+      - unique:
+          column_name: "pupil_id || '|' || subject_id"
+    columns:
+      - name: pupil_id
+        data_type: string
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: subject_id
+        data_type: string
+        constraints:
+          - type: not_null
+        data_tests: [not_null]
+      - name: subject_name
+        data_type: string
+        constraints:
+          - type: not_null
+      - name: sats_test
+        data_type: string
+        description: Conversion curve used (mathematics, english or generic).
+        constraints:
+          - type: not_null
+      - name: score_type
+        data_type: string
+        description: >
+          official = GOV.UK conversion table (mathematics, english);
+          proxy = generic curve for subjects with no KS2 test. Set on every
+          row, including no_data and low_confidence, so a proxy is never
+          mistaken for an official score.
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [official, proxy]
+      - name: sats_scaled_score
+        data_type: int64
+        description: KS2 scaled score, 80-120. Null when score_status is no_data.
+      - name: pct_correct
+        data_type: float64
+        description: Share correct (0-1) across the pupil's last 3 assessments in the subject.
+      - name: n_questions_used
+        data_type: int64
+        description: Questions answered across those assessments.
+      - name: is_at_expected_standard
+        data_type: bool
+        description: sats_scaled_score >= 100. Null when score_status is no_data.
+      - name: score_status
+        data_type: string
+        description: >
+          How far to trust the score, checked in this order.
+          no_data = no assessments in the subject;
+          low_confidence = fewer than 20 questions answered;
+          proxy_scale = scaled on the generic proxy curve (no KS2 test exists);
+          scored = scaled on an official GOV.UK curve.
+        constraints:
+          - type: not_null
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [no_data, low_confidence, proxy_scale, scored]
+      - name: score_as_of
+        data_type: timestamp
+        description: When the assessment behind the current score finished. Null when no_data.

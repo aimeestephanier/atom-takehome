@@ -1,0 +1,51 @@
+version: 2
+
+models:
+  - name: ct_pupil_subject_sats_score_history
+    description: >
+      Type-2 history of each pupil's KS2 SATs scaled score per subject. One row
+      per (pupil, subject, assessment event). The score is based on the pupil's
+      last 3 events in the subject, weighted by questions answered, and holds
+      from valid_from until valid_to (null = current).
+    columns:
+      - name: score_id
+        description: md5 of pupil_id|subject_id|valid_from (UTC, microseconds).
+        data_tests: [unique, not_null]
+      - name: pupil_id
+        data_tests: [not_null]
+      - name: subject_id
+        data_tests: [not_null]
+      - name: sats_test
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [mathematics, english, generic]
+      - name: score_type
+        description: >
+          official = converted with the GOV.UK tables (mathematics, english).
+          proxy = the generic curve, for subjects with no KS2 test
+          (verbal reasoning, non-verbal reasoning, science).
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [official, proxy]
+      - name: pct_correct
+        description: sum(n_correct) / sum(n_questions) over the last 3 events, 0-1.
+        data_tests: [not_null]
+      - name: questions_used
+        description: Questions answered across the events in the window.
+        data_tests: [not_null]
+      - name: sats_scaled_score
+        description: >
+          80-120 from int_sats_conversion_lookup. Null when the percentage is
+          below the bottom of the conversion curve (equivalent raw mark 0-2).
+      - name: is_at_expected_standard
+        description: sats_scaled_score >= 100. False when the score is null.
+        data_tests: [not_null]
+      - name: valid_from
+        description: When the event finished (sitting_completed_at).
+        data_tests: [not_null]
+      - name: valid_to
+        description: The next event's valid_from; null for the current row.
+      - name: is_current
+        data_tests: [not_null]

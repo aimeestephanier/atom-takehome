@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: int_assessment_responses
+    description: >
+      Clean, de-duplicated responses that count towards a SATs score.
+      One row per (session, question). Deleted pupils, unscored subjects and
+      sittings known to be incomplete or deleted are removed; responses with no
+      sitting record are kept and flagged.
+    data_tests:
+      - unique:
+          column_name: "session_id || '|' || question_id"
+    columns:
+      - name: session_id
+        data_tests: [not_null]
+      - name: question_id
+        data_tests: [not_null]
+      - name: pupil_id
+        data_tests: [not_null]
+      - name: subject_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('subject_sats_mapping')
+              field: subject_id
+      - name: sats_test
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [mathematics, english, generic]
+      - name: session_event_at
+        description: >
+          Event time for the session: the latest answered_at among the
+          session's attempted answers (no-attempt rows ignored; falls back to
+          the last row if nothing was attempted). Worked out over all of the
+          session's raw responses. Same value on every row of a session.
+        data_tests: [not_null]
+      - name: has_sitting_record
+        description: False when the session has no row in assessment_sittings.
+        data_tests: [not_null]
+      - name: is_correct
+        description: True only if every duplicate copy was marked correct.
+        data_tests: [not_null]
+      - name: response_count
+        description: Number of raw responses collapsed into this row.
+      - name: has_conflicting_marks
+        description: True when duplicate copies disagreed on is_correct.

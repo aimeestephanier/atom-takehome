@@ -1,0 +1,128 @@
+version: 2
+
+# Staging: one model per raw table, one row per raw row.
+# Types are cast explicitly, IDs and codes are trimmed and lower-cased, and
+# empty strings become null. Invalid values are nulled and flagged, not dropped.
+# No rows are filtered, joined or de-duplicated here.
+
+models:
+  - name: stg_atom__assessment_sittings
+    description: Clean copy of de_raw.assessment_sittings. One row per session.
+    columns:
+      - name: session_id
+        data_tests: [unique, not_null]
+      - name: pupil_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_atom__pupils')
+              field: pupil_id
+      - name: assessment_id
+        data_tests: [not_null]
+      - name: session_type
+        data_tests:
+          - accepted_values:
+              values: [summative_assessment, entrance_exam, mock_session]
+      - name: session_style
+        description: Renamed from raw `style`.
+        data_tests:
+          - accepted_values:
+              values: [fixed_question, survey, non_adaptive, adaptive]
+      - name: year_group_at_sitting
+        description: >
+          School year at the time of the sitting. Values outside 1-13 are set
+          to null (raw data has 14 and 15, which don't exist); see
+          has_invalid_year_group.
+        data_tests:
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+              quote: false
+      - name: has_invalid_year_group
+        description: True when the raw year group was outside 1-13 and has been nulled.
+        data_tests: [not_null]
+      - name: total_questions
+      - name: is_complete
+        description: >
+          Null when the source doesn't say. Downstream only drops sittings where
+          this is false (known incomplete), so unknowns are kept.
+        data_tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: is_deleted
+        data_tests: [not_null]
+      - name: started_at
+        description: Null for some incomplete sittings.
+      - name: finished_at
+        description: Null for some incomplete sittings.
+
+  - name: stg_atom__course_hierarchy
+    description: Clean copy of de_raw.course_hierarchy. One row per question.
+    columns:
+      - name: question_id
+        data_tests: [unique, not_null]
+      - name: atom_id
+        data_tests: [not_null]
+      - name: subtopic_id
+        data_tests: [not_null]
+      - name: topic_id
+        data_tests: [not_null]
+      - name: subject_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('subject_sats_mapping')
+              field: subject_id
+      - name: subject_name
+        data_tests: [not_null]
+
+  - name: stg_atom__pupils
+    description: Clean copy of de_raw.pupils. One row per pupil.
+    columns:
+      - name: pupil_id
+        data_tests: [unique, not_null]
+      - name: is_deleted
+        data_tests: [not_null]
+
+  - name: stg_atom__responses
+    description: >
+      Clean copy of de_raw.responses. One row per raw response, duplicates
+      included (de-duplication happens in the intermediate layer).
+    columns:
+      - name: response_id
+        data_tests: [unique, not_null]
+      - name: pupil_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_atom__pupils')
+              field: pupil_id
+      - name: session_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_atom__assessment_sittings')
+              field: session_id
+              config:
+                severity: warn  # known: 1,433 responses have no sitting record (see README)
+      - name: question_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_atom__course_hierarchy')
+              field: question_id
+      - name: session_type
+        description: Lower-cased from raw (MOCK_TEST -> mock_test).
+        data_tests:
+          - accepted_values:
+              values: [mock_test]
+      - name: question_number
+        data_tests: [not_null]
+      - name: seconds_taken
+        description: Null for 25 responses; left null rather than imputed.
+      - name: is_correct
+        data_tests: [not_null]
+      - name: is_no_attempt
+        data_tests: [not_null]
+      - name: answered_at
+        data_tests: [not_null]

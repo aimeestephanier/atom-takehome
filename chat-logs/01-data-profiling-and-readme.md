@@ -1,4 +1,4 @@
-# 02 · Data profiling and README assumptions
+# 01 · Data profiling and README assumptions
 
 _Claude Code session `c398ef22`. Exported from the local transcript: user prompts, Claude's replies, and the tools it called. Tool output is left out._
 

@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: int_sitting_subject_results
+    description: >
+      Scored questions answered and answered correctly, per sitting and subject.
+      One row per (session_id, subject_id). Incremental merge with a 3-day
+      lookback on sitting_completed_at; each reprocessed sitting is recomputed
+      from all of its responses.
+    data_tests:
+      - unique:
+          column_name: "session_id || '|' || subject_id"
+    columns:
+      - name: session_id
+        data_tests: [not_null]
+      - name: subject_id
+        data_tests: [not_null]
+      - name: pupil_id
+        data_tests: [not_null]
+      - name: subject_name
+        data_tests: [not_null]
+      - name: has_sitting_record
+        description: False when the session has no row in assessment_sittings.
+        data_tests: [not_null]
+      - name: year_group_at_sitting
+        description: >
+          From assessment_sittings. Null when there is no sitting record or the
+          raw year group was invalid.
+      - name: sitting_completed_at
+        description: >
+          When the pupil gave their last attempted answer in the session
+          (session_event_at in int_assessment_responses). Partition column.
+        data_tests: [not_null]
+      - name: n_questions
+        description: Scored, de-duplicated questions answered in this sitting and subject.
+        data_tests: [not_null]
+      - name: n_correct
+        description: Of those, how many were correct (conservative duplicate rule).
+        data_tests: [not_null]
