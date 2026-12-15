@@ -157,3 +157,16 @@ In **20 sessions** the filled-in row arrives much later: the last row is a 0-sec
 `assessment_sittings` has **15 sittings with `year_group_at_sitting` of 14 or 15** (5 in year 14, 10 in year 15), from **3 pupils**. These year groups don't exist in English schools, which run from Reception to Year 13. All 15 are `entrance_exam` sittings, and none of them have any responses.
 
 **Decision: treat years 14 and 15 as invalid and remove the year group, not the sitting.** In staging, any year group outside 1–13 is set to null and the sitting is flagged `has_invalid_year_group = true`. The value can't be trusted, so it can't be used to place the pupil in a cohort, but keeping the row means nothing disappears silently and the issue can be counted. These sittings have no responses, so no pupil's SATs score changes.
+
+## AI usage
+
+I used Claude Code (Anthropic's coding assistant) throughout this task, working in this repo against the BigQuery data. The full sessions are in [`chat-logs/`](chat-logs/): my prompts, Claude's replies and the tools it ran.
+
+- [`01-data-profiling-and-readme.md`](chat-logs/01-data-profiling-and-readme.md): profiling the raw data, deciding how to handle orphaned and duplicate responses, and building the conversion-table seed.
+- [`02-dbt-pipeline-build.md`](chat-logs/02-dbt-pipeline-build.md): building the staging, intermediate and mart models, their tests, and this README.
+
+**How I used it.** I set the design and made the decisions; Claude wrote the SQL, YAML and tests to my spec, ran the profiling queries, and built and tested every model against BigQuery before I accepted it. The decisions in this README are mine: the subject-to-curve mapping, keeping and flagging orphaned responses, the conservative rule for duplicates, the last-3-assessments window instead of a time window, nulling impossible year groups instead of dropping sittings, and the incremental design and final table shape.
+
+**Where it added most.** Its profiling surfaced issues I then made decisions on: the late "no attempt" rows that were pushing session dates forward by up to 7 weeks, and two places where the models didn't yet match a README decision (the proxy flag missing from the final table, and unknown completion status being treated as incomplete). It also checked its own work, for example by deliberately breaking data to confirm each custom test fails when it should.
+
+**Staying in control.** I reviewed changes as they were made and edited code directly where I wanted something different. For example, I wrote the year-group handling in the sittings staging model myself, instead of removing those sittings as first planned, and Claude updated the README and tests to match.
