@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_sats_conversion_lookup
+    description: >
+      Percentage correct (in tenths of a percent) to 2025 KS2 scaled score.
+      One row per (sats_test, pct_permille), pct_permille 0-1000. Official
+      curves come from the GOV.UK tables; english averages reading and gps;
+      generic averages all three and is a proxy.
+    data_tests:
+      - unique:
+          column_name: "sats_test || '|' || cast(pct_permille as string)"
+    columns:
+      - name: test_year
+        data_tests: [not_null]
+      - name: sats_test
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: [mathematics, reading, gps, english, generic]
+      - name: pct_permille
+        description: Percentage correct x 10, 0-1000.
+        data_tests: [not_null]
+      - name: equivalent_raw_mark
+        description: >
+          round(pct x max raw mark) for official tests; null for the blended
+          english and generic curves.
+      - name: scaled_score
+        description: >
+          80-120. Null where the equivalent raw mark is 0-2 (no official
+          score), or for a blended curve where any component is null.
